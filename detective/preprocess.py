@@ -289,6 +289,7 @@ class PreprocessPipeline:
         )
 
         X_array = self.column_transformer_.fit_transform(df_work)
+        X_array = np.asarray(X_array, dtype=np.float32)
 
         # Extract generated feature names
         try:

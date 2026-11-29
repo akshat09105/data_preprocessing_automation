@@ -248,17 +248,46 @@ with t_dups:
             """,
             unsafe_allow_html=True,
         )
-        for grp in conflicts.get("groups", []):
-            st.markdown(f"**Group `{grp['conflict_group_id']}`** (Row Indices: `{grp['row_indices']}`)")
-            st.dataframe(df.loc[grp["row_indices"]], width="stretch")
+        conflict_groups = conflicts.get("groups", [])
+        st.markdown(
+            f"Identified **{conflicts['count']:,}** contradictory rows across **{len(conflict_groups)}** distinct feature clusters."
+        )
+
+        grp_summary = pd.DataFrame(
+            [
+                {
+                    "Group ID": g["conflict_group_id"],
+                    "Rows": g["count"],
+                    "Target Distribution": str(g["target_distribution"]),
+                    "Sample Row Indices": str(g["row_indices"][:4]) + ("..." if len(g["row_indices"]) > 4 else ""),
+                }
+                for g in conflict_groups[:50]
+            ]
+        )
+        if not grp_summary.empty:
+            st.dataframe(grp_summary, width="stretch", hide_index=True)
+
+        group_ids = [g["conflict_group_id"] for g in conflict_groups]
+        if group_ids:
+            st.markdown("##### Inspect Conflict Group")
+            sel_grp_id = st.selectbox("Select Group ID", options=group_ids, index=0)
+            target_grp = next((g for g in conflict_groups if g["conflict_group_id"] == sel_grp_id), None)
+            if target_grp:
+                valid_idxs = [i for i in target_grp["row_indices"] if i in df.index]
+                if valid_idxs:
+                    st.dataframe(df.loc[valid_idxs], width="stretch")
     else:
         st.success("No conflicting label duplicates detected.")
 
     st.markdown("---")
     exact_dups = dup_data.get("exact_duplicates", {})
     if exact_dups.get("count", 0) > 0:
-        st.warning(f"Found {exact_dups['count']} exact duplicate rows.")
-        st.dataframe(df.loc[exact_dups["row_indices"]], width="stretch")
+        st.warning(f"Found {exact_dups['count']:,} exact duplicate rows.")
+        valid_exact = [i for i in exact_dups["row_indices"] if i in df.index]
+        if valid_exact:
+            if len(valid_exact) > 200:
+                st.caption(f"Displaying first 200 rows of {exact_dups['count']:,} exact duplicates:")
+            st.dataframe(df.loc[valid_exact[:200]], width="stretch")
     else:
         st.success("No exact duplicate rows found.")
 
@@ -406,12 +435,14 @@ with t_master:
         )
         st.dataframe(master_df, hide_index=True, width="stretch")
 
-        sel_master_row = st.selectbox(
-            "Inspect Row",
-            options=[item["row_index"] for item in master_q],
-            key="master_select_row",
-        )
-        st.dataframe(df.loc[[sel_master_row]], width="stretch")
+        valid_master_indices = [item["row_index"] for item in master_q if item["row_index"] in df.index]
+        if valid_master_indices:
+            sel_master_row = st.selectbox(
+                "Inspect Row",
+                options=valid_master_indices,
+                key="master_select_row",
+            )
+            st.dataframe(df.loc[[sel_master_row]], width="stretch")
     else:
         st.success("Master review queue is empty.")
 

@@ -189,9 +189,9 @@ def run_all(
     # Combines rows flagged by multiple detectors
     master_queue_dict: Dict[int, Dict[str, Any]] = {}
 
-    # Conflicting label duplicates
+    # Conflicting label duplicates (cap to first 100 groups)
     if report.get("duplicates", {}).get("conflicting_duplicates", {}).get("groups"):
-        for grp in report["duplicates"]["conflicting_duplicates"]["groups"]:
+        for grp in report["duplicates"]["conflicting_duplicates"]["groups"][:100]:
             for r_idx in grp["row_indices"]:
                 if r_idx not in master_queue_dict:
                     master_queue_dict[r_idx] = {
@@ -204,9 +204,9 @@ def run_all(
                 master_queue_dict[r_idx]["severities"].append("High")
                 master_queue_dict[r_idx]["details"]["conflicting_group"] = grp["conflict_group_id"]
 
-    # Exact duplicates
+    # Exact duplicates (cap to first 200 rows in master review queue)
     if report.get("duplicates", {}).get("exact_duplicates", {}).get("row_indices"):
-        for r_idx in report["duplicates"]["exact_duplicates"]["row_indices"]:
+        for r_idx in report["duplicates"]["exact_duplicates"]["row_indices"][:200]:
             if r_idx not in master_queue_dict:
                 master_queue_dict[r_idx] = {
                     "row_index": r_idx,
@@ -285,9 +285,9 @@ def run_all(
             }
         )
 
-    # Sort descending by priority score and flag count
+    # Sort descending by priority score and flag count (cap to top 500 for memory safety)
     master_queue.sort(key=lambda x: (x["priority_score"], x["flag_count"]), reverse=True)
-    report["master_review_queue"] = master_queue
+    report["master_review_queue"] = master_queue[:500]
 
     # 7. Aggregate Summary & Health Score
     exact_dups = report.get("duplicates", {}).get("exact_duplicates", {}).get("count", 0)

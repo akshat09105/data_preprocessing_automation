@@ -86,13 +86,14 @@ def find_duplicates(
             indices = group.index.tolist()
             for idx in indices:
                 group_map[int(idx)] = f"exact_group_{group_id}"
-            results["exact_duplicates"]["details"].append(
-                {
-                    "group_id": f"exact_group_{group_id}",
-                    "row_indices": [int(i) for i in indices],
-                    "count": len(indices),
-                }
-            )
+            if len(results["exact_duplicates"]["details"]) < 100:
+                results["exact_duplicates"]["details"].append(
+                    {
+                        "group_id": f"exact_group_{group_id}",
+                        "row_indices": [int(i) for i in indices],
+                        "count": len(indices),
+                    }
+                )
             group_id += 1
         results["exact_duplicates"]["group_ids"] = group_map
 
@@ -121,14 +122,15 @@ def find_duplicates(
                         target_dist = group[target_col].value_counts(dropna=False).to_dict()
                         formatted_dist = {str(k): int(v) for k, v in target_dist.items()}
 
-                        conflicting_groups.append(
-                            {
-                                "conflict_group_id": f"conflict_group_{conflict_group_id}",
-                                "row_indices": grp_indices,
-                                "count": len(grp_indices),
-                                "target_distribution": formatted_dist,
-                            }
-                        )
+                        if len(conflicting_groups) < 100:
+                            conflicting_groups.append(
+                                {
+                                    "conflict_group_id": f"conflict_group_{conflict_group_id}",
+                                    "row_indices": grp_indices,
+                                    "count": len(grp_indices),
+                                    "target_distribution": formatted_dist,
+                                }
+                            )
                         conflict_group_id += 1
 
                 conflicting_indices = sorted(list(conflicting_indices_set))

@@ -113,7 +113,13 @@ def detect_anomalies(
     # IsolationForest: 0.50, PCA: 0.30, LOF: 0.20
     composite_scores = 0.50 * iso_scores + 0.30 * pca_scores + 0.20 * lof_scores
     composite_scores = _min_max_scale(composite_scores)
-    results["all_scores"] = [round(float(s), 4) for s in composite_scores]
+    # Memory optimization: subsample scores if dataset is large to protect Streamlit memory
+    if len(composite_scores) > 2000:
+        np.random.seed(random_state)
+        subsample = np.random.choice(composite_scores, size=2000, replace=False)
+        results["all_scores"] = [round(float(s), 4) for s in subsample]
+    else:
+        results["all_scores"] = [round(float(s), 4) for s in composite_scores]
 
     # Threshold determination: based on contamination percentile or fixed cutoff
     cutoff_percentile = (1.0 - contamination) * 100.0
@@ -194,10 +200,10 @@ def detect_anomalies(
             }
         )
 
-    # Sort descending by anomaly score
+    # Sort descending by anomaly score and keep top 200 to prevent memory exhaustion
     ranked_list.sort(key=lambda x: x["anomaly_score"], reverse=True)
-    results["ranked_anomalies"] = ranked_list
-    results["anomaly_indices"] = [r["row_index"] for r in ranked_list]
+    results["ranked_anomalies"] = ranked_list[:200]
+    results["anomaly_indices"] = [r["row_index"] for r in results["ranked_anomalies"]]
     results["total_anomalies"] = len(ranked_list)
     results["summary"]["total_flagged"] = len(ranked_list)
 

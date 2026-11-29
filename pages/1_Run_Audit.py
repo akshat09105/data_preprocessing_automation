@@ -217,6 +217,30 @@ def main():
             help="Estimated upper-bound proportion of statistical outliers.",
         )
 
+    audit_target_df = current_df
+    if len(current_df) > 25000:
+        st.markdown(
+            f"""
+            <div class="dd-card dd-card-blue" style="padding: 0.9rem 1.15rem; margin-top: 0.5rem; margin-bottom: 0.75rem;">
+                <div style="font-size: 0.82rem; font-weight: 700; color: #1e40af; margin-bottom: 0.2rem;">
+                    ⚡ Large Dataset Optimization Active
+                </div>
+                <div style="font-size: 0.85rem; color: #475569;">
+                    Dataset contains <strong>{len(current_df):,} rows</strong>. To guarantee responsiveness and prevent memory limits on Streamlit Cloud (1 GB RAM limit), an optimized representative sample is audited for ML models.
+                </div>
+            </div>
+            """,
+            unsafe_allow_html=True,
+        )
+        col_s1, col_s2 = st.columns([1.5, 1])
+        with col_s1:
+            use_safe_sample = st.checkbox("Enable Memory-Safe Sampling", value=True, help="Protects against Cloud 1GB OOM errors.")
+        with col_s2:
+            sample_cap = st.select_slider("Sample Size", options=[10000, 20000, 25000, 50000], value=25000, disabled=not use_safe_sample)
+
+        if use_safe_sample and len(current_df) > sample_cap:
+            audit_target_df = current_df.sample(n=sample_cap, random_state=42)
+
     with st.expander("Detector Modules", expanded=False):
         m1, m2, m3, m4 = st.columns(4)
         with m1:
@@ -241,7 +265,7 @@ def main():
 
     if run_audit_clicked:
         with st.status("Running audit...", expanded=True) as status:
-            st.write("Running preprocessing, duplicate detection, leakage checks, OOF label validation, and anomaly scoring.")
+            st.write(f"Auditing {'a sample of ' + str(len(audit_target_df)) if len(audit_target_df) < len(current_df) else str(len(current_df))} rows: duplicate detection, leakage checks, OOF label validation, and anomaly scoring.")
             audit_options = {
                 "enable_duplicates": enable_dups,
                 "enable_leakage": enable_leak,
@@ -252,7 +276,7 @@ def main():
             }
 
             report = run_all(
-                df=current_df,
+                df=audit_target_df,
                 target_col=selected_target,
                 id_col=st.session_state.get("id_col"),
                 test_df=st.session_state.get("test_df"),
