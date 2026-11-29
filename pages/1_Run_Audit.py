@@ -21,10 +21,14 @@ load_theme()
 render_sidebar_branding()
 
 
-@st.cache_data
-def load_csv_bytes(file_bytes: bytes) -> pd.DataFrame:
-    """Cached CSV byte parser."""
-    return pd.read_csv(io.BytesIO(file_bytes))
+def read_uploaded_csv(file) -> pd.DataFrame:
+    """Memory-efficient CSV reader with encoding fallback."""
+    try:
+        file.seek(0)
+        return pd.read_csv(file)
+    except UnicodeDecodeError:
+        file.seek(0)
+        return pd.read_csv(file, encoding="ISO-8859-1")
 
 
 def main():
@@ -121,7 +125,7 @@ def main():
 
         if uploaded_file is not None:
             try:
-                df_loaded = load_csv_bytes(uploaded_file.getvalue())
+                df_loaded = read_uploaded_csv(uploaded_file)
                 st.session_state["df"] = df_loaded
                 st.session_state["dataset_name"] = uploaded_file.name
                 st.success(f"Loaded {uploaded_file.name} ({len(df_loaded):,} rows x {len(df_loaded.columns)} columns)")
@@ -137,7 +141,7 @@ def main():
         )
         if uploaded_test is not None:
             try:
-                st.session_state["test_df"] = load_csv_bytes(uploaded_test.getvalue())
+                st.session_state["test_df"] = read_uploaded_csv(uploaded_test)
                 st.info(f"Loaded holdout set ({len(st.session_state['test_df']):,} rows)")
             except Exception:
                 st.session_state["test_df"] = None
